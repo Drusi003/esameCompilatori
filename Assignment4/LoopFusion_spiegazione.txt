@@ -1,0 +1,121 @@
+LoopFusion.cpp - Spiegazione dettagliata
+
+File di riferimento: Assignment4/TestPass/LoopFusion.cpp
+
+Panoramica
+- Il pass cerca coppie di loop adiacenti e le fonde in un solo loop.
+- Prima valida condizioni di sicurezza (4 punti classici della loop fusion).
+- Se la coppia e' valida, riscrive CFG, PHI e blocchi per ottenere un loop unico.
+
+Struttura del file
+- areAdjacent: riga 40
+- getExitGuardSuccessor: riga 87
+- haveSameIteration: riga 99
+- isControlFlowEquivalent: riga 126
+- areGuardsEqual: riga 141
+- haveNotNegativeDependencies: riga 167
+- haveNotNegativeMemoryDependencies: riga 171
+- haveNotNegativeScalarDependencies: riga 246
+- merge: riga 263
+- run: riga 411
+- isLoopFusionValid: riga 475
+
+1) Validazione pre-fusione
+
+1.1 Guard compatibility (Punto 0)
+- In isLoopFusionValid, prima verifica che i due loop siano entrambi guarded o entrambi non guarded.
+- Se uno e' guarded e l'altro no -> fusione rifiutata.
+
+1.2 Adiacenza (Punto 1) - areAdjacent
+- Caso guarded: l'uscita della guardia di L1 deve puntare alla guardia di L2.
+- Caso non guarded: exit block di L1 deve essere uguale al preheader di L2.
+- Poi controlla che nel primo blocco di L2 (guard o preheader) non ci siano istruzioni "intermedie" con dipendenze da L1 che romperebbero l'adiacenza semantica.
+
+1.3 Stesso trip count (Punto 2) - haveSameIteration
+- Usa ScalarEvolution: SE.getBackedgeTakenCount(&L1) e SE.getBackedgeTakenCount(&L2).
+- Se non calcolabile (SCEVCouldNotCompute) -> false.
+- Confronta i due SCEV per identita' (pointer equality), pratica ammessa da LLVM per nodi SCEV canonicalizzati.
+
+1.4 Equivalenza di flusso (Punto 3) - isControlFlowEquivalent
+- Se guarded, richiede anche guardie semanticamente uguali (areGuardsEqual su ICmp).
+- Poi verifica: L1 domina L2 e L2 post-domina L1.
+- Significato: quando parte L1 deve partire anche L2 (e viceversa nel flusso globale richiesto).
+
+1.5 Dipendenze negative (Punto 4)
+- haveNotNegativeDependencies combina:
+  - memoria: haveNotNegativeMemoryDependencies
+  - scalari: haveNotNegativeScalarDependencies
+
+Memoria:
+- Cerca GEP+store in L1 e usi correlati in L2 (load/store via GEP sullo stesso base pointer).
+- Costruisce SCEV dei due indirizzi e calcola Diff = S2 - S1.
+- Estrae offset/step e blocca in presenza di pattern interpretato come dipendenza negativa.
+
+Scalari:
+- Se una istruzione in L2 usa una definizione di L1 non loop-invariant, ritorna false.
+
+2) Fusione effettiva - merge
+
+2.1 Setup blocchi
+- Ricava guard/preheader/header/latch/exiting/exit per L1 e L2.
+- Stampa diagnostica dei blocchi.
+
+2.2 Unificazione induction variable
+- inductionVariableL2->replaceAllUsesWith(inductionVariableL1)
+- inductionVariableL2->eraseFromParent()
+- Da qui i due loop condividono stesso indice canonico.
+
+2.3 Caso guarded
+- Ricontrolla dipendenze negative dopo la sostituzione indice.
+- Ricollega il successore di uscita della guardia L1 all'uscita di guardia L2.
+- Sposta istruzioni non-branch dalla guardia di L2 alla guardia di L1.
+- La tua stampa "Instruzione da spostare dalla Guardia di L2" appare qui.
+
+2.4 Migrazione preheader L2 -> preheader L1
+- Raccoglie istruzioni non terminator da preHeaderL2.
+- moveBefore(preHeaderL1->getTerminator()).
+- Aggiorna PHI users con replaceSuccessorsPhiUsesWith(preHeaderL1).
+
+2.5 Aggiornamento latch PHI
+- latchL2->replaceSuccessorsPhiUsesWith(latchL1).
+
+2.6 Migrazione header L2 -> header L1
+- Sposta PHI all'inizio di headerL1 (first non-PHI).
+- Sposta non-PHI prima del terminatore di headerL1.
+
+2.7 Ricucitura CFG finale
+- exitingL1 ora esce verso exitL2.
+- ultimo blocco body L1 -> primo blocco body L2.
+- ultimo blocco body L2 -> latchL1.
+
+2.8 Pulizia
+- EliminateUnreachableBlocks(F) per rimuovere blocchi L2 diventati morti.
+
+3) Driver del pass - run
+- Ottiene analisi: LoopInfo, DominatorTree, PostDominatorTree, ScalarEvolution, DependenceInfo.
+- Itera loop in ordine inverso con due iteratori (L1, L2) su coppie adiacenti logiche.
+- Se fusione riesce:
+  - merge(...)
+  - ricalcola DT, PDT
+  - SE.forgetLoop(*L1)
+  - LI.releaseMemory(); LI.analyze(DT)
+  - riposiziona iteratori per continuare con il loop risultante.
+
+4) Perche' la tua stampa puo' non apparire
+- Non entri in if (guardL1): il loop non e' guarded.
+- guardL2 non ha istruzioni non-branch (vettore vuoto).
+- isLoopFusionValid ritorna false prima di merge.
+- Stai lanciando test dove non avviene fusione.
+
+5) Debug rapido consigliato
+- Aggiungi:
+  - stampa guardL1/guardL2 null o non-null
+  - stampa size di instGuardL2toMove
+  - stampa quando entri in merge
+
+Comando utile (dal root progetto)
+- make debug_pass assignment=4 test=test3 p=lf
+
+Logica da tenere a mente
+- La loop fusion e' una trasformazione di CFG + SSA (PHI, predecessori, dominanze).
+- Il cuore e': validazione rigorosa prima, riscrittura blocchi dopo.

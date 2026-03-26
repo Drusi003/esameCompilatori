@@ -1,0 +1,39 @@
+- Creare/Avere fileEsercizio.c
+- Creare cartella 'test' e inserirci fileEsercizio.c
+- Far passare il fileEsercizio.c a fileEsercizio.ll secondo le conversioni
+- Avere un TestPass.cpp?? e avere un CMakeLists.txt e inserirli nella nostra cartella degli esercizi
+- Installare seguenti librerie: zlib1g-dev, libzstd-dev, libedit-dev, libcurl4-openssl-dev (apt install)
+- Creare cartella build e fare comando: cmake -DLT_LLVM_INSTALL_DIR=$LLVM_DIR $ROOT_LABS/Lab1/
+    N:B.: il $ROOT_LABS/Lab1/ è personale ad ognuno di noi, quindi cercare dove siamo
+
+    cmake -DLT_LLVM_INSTALL_DIR=$LLVM_DIR /mnt/c/Users/Riccardo/CLionProjects/Assign_Compilatori2/
+
+- Fare comando make (in build) per creare libreria dinamica libTestPass.so (TestPass.cpp)
+- Eseguire seguente comando: opt -load-pass-plugin $ROOT_LABS/build/libTestPass.so -p local-opts Foo.ll -o Foo.optimized.bc
+    ($ROOT_LABS = cartella dove avete la robba)
+
+      opt -load-pass-plugin /mnt/c/Users/Riccardo/CLionProjects/Assign_Compilatori2/build/libTestPassEsercizio1.so -passes=testEsercizio1 fileEsercizio1.m2r.ll -o fileEsercizio1.m2r.bc
+
+COSA FARE:
+    Creare fileEsercizio.c dove andremo a inserire il codice da testare
+    Creare una sorta di TestPass dove nella sua versione .cpp lo andremo a modificare per addattarlo al nostro codice
+
+PER SETTARE ENVIROMENT (Ogni volta):
+    export PATH=/usr/lib/llvm-19/bin:$PATH
+    export LD_LIBRARY_PATH=/usr/lib/llvm-19/lib:$LD_LIBRARY_PATH
+
+FILE DA INSTALLARE:
+    Eseguire sudo apt install con: build-essential, flex, bison, clang, llvm, llvm-19
+    Se vi dice che il pacchetto llvm-19 non esiste, eseguire:
+    	wget https://apt.llvm.org/llvm.sh
+        chmod +x llvm.sh
+        sudo ./llvm.sh 19
+
+PER CREARE FILE .ll E FILE .ll SENZA LE LOAD/STORE:
+     clang -Xclang -disable-O0-optnone -S -emit-llvm -O0 fileEsercizio1.c -o fileEsercizio1.ll
+     opt -S -passes='mem2reg' fileEsercizio1.ll -o fileEsercizio1.m2r.ll
+
+PER VEDERE SE IL .bc E STATO OTTIMIZZATO BENE:
+     llvm-dis fileEsercizio1.m2r.bc -o fileEsercizio1_optimized.ll
+     diff fileEsercizio1.ll fileEsercizio1_optimized.ll
+

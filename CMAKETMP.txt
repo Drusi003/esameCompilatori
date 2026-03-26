@@ -1,0 +1,30 @@
+
+add_library(TestPassEsercizio1 SHARED TestPassEsercizio1.cpp)
+add_library(TestPassEsercizio2 SHARED TestPassEsercizio2.cpp)
+add_library(TestPassEsercizio3 SHARED TestPassEsercizio3.cpp)
+
+# Allow undefined symbols in shared objects on Darwin (this is the default
+# behaviour on Linux)
+target_link_libraries(TestPassEsercizio1
+  "$<$<PLATFORM_ID:Darwin>:-undefined dynamic_lookup>")
+
+target_link_libraries(TestPassEsercizio2
+        "$<$<PLATFORM_ID:Darwin>:-undefined dynamic_lookup>")
+
+target_link_libraries(TestPassEsercizio3
+        "$<$<PLATFORM_ID:Darwin>:-undefined dynamic_lookup>")
+
+
+
+
+
+
+
+file(GLOB SOURCES "TestPass/*.cpp")
+add_library(LocalOpt SHARED ${SOURCES})
+
+# Allow undefined symbols in shared objects on Darwin (this is the default
+# behaviour on Linux)
+target_link_libraries(LocalOpt "$<$<PLATFORM_ID:Darwin>:-undefined dynamic_lookup>")
+
+# Se il tutto non funziona rimettere codice di CMAKETMP

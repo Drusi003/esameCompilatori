@@ -1,0 +1,1 @@
+/usr/bin/c++ -fPIC -shared -Wl,-soname,libLocalOpt.so -o libLocalOpt.so CMakeFiles/LocalOpt.dir/TestPass/LocalOpts.cpp.o CMakeFiles/LocalOpt.dir/TestPass/LoopFusion.cpp.o 
